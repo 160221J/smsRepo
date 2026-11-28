@@ -27,6 +27,7 @@ func (h *StudentHandler) Import(c *gin.Context) {
 		return
 	}
 
+	ctx := c.Request.Context()
 	const workers = 4
 	jobs := make(chan models.CreateStudentRequest)
 	type outcome struct {
@@ -44,13 +45,7 @@ func (h *StudentHandler) Import(c *gin.Context) {
 					outcomes <- outcome{err: errImportValidation}
 					continue
 				}
-				_ = h.repo.Create(c.Request.Context(), models.Student{
-					FirstName: req.FirstName,
-					LastName:  req.LastName,
-					Email:     req.Email,
-					Phone:     req.Phone,
-					Course:    req.Course,
-				})
+				_ = h.repo.Create(ctx, req)
 				outcomes <- outcome{}
 			}
 		}()

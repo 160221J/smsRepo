@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+
 	"student-management-system/internal/apperrors"
 	"student-management-system/internal/models"
 	"student-management-system/internal/repository"
@@ -12,44 +13,34 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func NewStudentHandler(repo *repository.StudentRepository) *StudentHandler {
-	return &StudentHandler{repo: repo}
+// StudentHandler talks HTTP only — storage lives behind StudentStore (week 13).
+type StudentHandler struct {
+	repo repository.StudentStore
 }
 
-type StudentHandler struct {
-	repo *repository.StudentRepository
+func NewStudentHandler(repo repository.StudentStore) *StudentHandler {
+	return &StudentHandler{repo: repo}
 }
 
 func (h *StudentHandler) Create(c *gin.Context) {
 	var req models.CreateStudentRequest
-
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid json"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
-
-	if req.FirstName == "" || req.Email == "" || req.Course == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "first_name, email, and course are required"})
-		return
+	if req.DateOfBirth != "" {
+		if _, err := models.ParseDate(req.DateOfBirth); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 	}
-	ctx := c.Request.Context()
-	s := h.repo.Create(ctx, models.Student{
-		FirstName: req.FirstName,
-		LastName:  req.LastName,
-		Email:     req.Email,
-		Phone:     req.Phone,
-		Course:    req.Course,
-	})
-
-	slog.Info("student created", "student_id", s.ID, "first_name", s.FirstName)
-
+	s := h.repo.Create(c.Request.Context(), req)
+	slog.Info("student created", "student_id", s.ID)
 	c.JSON(http.StatusCreated, s)
-	// assign id, store in map, c.JSON(201, saved)
 }
 
 func (h *StudentHandler) List(c *gin.Context) {
-	out := h.repo.List()
-	c.JSON(http.StatusOK, out)
+	c.JSON(http.StatusOK, h.repo.GetAll(c.Request.Context()))
 }
 
 func (h *StudentHandler) GetByID(c *gin.Context) {
@@ -58,16 +49,57 @@ func (h *StudentHandler) GetByID(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
 		return
 	}
-
-	s, err2 := h.repo.GetByID(id)
-	if err2 != nil {
-		if errors.Is(err2, apperrors.ErrNotFound) {
+	s, err := h.repo.GetByID(c.Request.Context(), id)
+	if err != nil {
+		if errors.Is(err, apperrors.ErrNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "student not found"})
-		} else {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+			return
 		}
-		slog.Error("get student failed", "err", err2)
+		slog.Error("get student", "id", id, "err", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
 		return
 	}
 	c.JSON(http.StatusOK, s)
+}
+
+func (h *StudentHandler) Update(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		return
+	}
+	var req models.CreateStudentRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+		return
+	}
+	s, err := h.repo.Update(c.Request.Context(), id, req)
+	if err != nil {
+		if errors.Is(err, apperrors.ErrNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "student not found"})
+			return
+		}
+		slog.Error("update student", "id", id, "err", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+		return
+	}
+	c.JSON(http.StatusOK, s)
+}
+
+func (h *StudentHandler) Delete(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		return
+	}
+	if err := h.repo.Delete(c.Request.Context(), id); err != nil {
+		if errors.Is(err, apperrors.ErrNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "student not found"})
+			return
+		}
+		slog.Error("delete student", "id", id, "err", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+		return
+	}
+	c.Status(http.StatusNoContent)
 }

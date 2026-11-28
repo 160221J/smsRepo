@@ -3,43 +3,49 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
-	"student-management-system/internal/config"
-	hlr "student-management-system/internal/handlers"
-	"student-management-system/internal/repository"
+	"os/signal"
 	"syscall"
 	"time"
 
-	"os/signal"
+	"student-management-system/internal/config"
+	"student-management-system/internal/handlers"
+	"student-management-system/internal/repository"
 
 	"github.com/gin-gonic/gin"
-	// "github.com/gin-gonic/gin"
 )
 
 func main() {
-	fmt.Println("sms project starting")
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 
 	cfg := config.Load()
-
 	r := gin.Default()
 
-	r.GET("/health", hlr.NewHealthHandler().Get)
+	studentRepo := repository.NewStudentRepository()
+	userRepo := repository.NewUserRepository()
 
-	hlo := hlr.NewHelloHandler()
-	demo := hlr.NewDemoHandler()
-	r.GET("/api/hello", hlo.Get)
+	health := handlers.NewHealthHandler()
+	hello := handlers.NewHelloHandler()
+	students := handlers.NewStudentHandler(studentRepo)
+	auth := handlers.NewAuthHandler(userRepo)
+	demo := handlers.NewDemoHandler()
 
-	// studentHandler /api/students:= hlr.NewStudentHandler()
-	var studentHandler *hlr.StudentHandler
-	studentHandler = hlr.NewStudentHandler(repository.NewStudentRepository())
-	r.POST("/api/students", studentHandler.Create)
-	r.GET("/api/students", studentHandler.List)
-	r.GET("/api/students/:id", studentHandler.GetByID)
-	r.POST("/api/students/import", studentHandler.Import)
+	r.GET("/health", health.Get)
+	r.GET("/api/hello", hello.Get)
 
+	r.POST("/api/students", students.Create)
+	r.GET("/api/students", students.List)
+	r.GET("/api/students/:id", students.GetByID)
+	r.PUT("/api/students/:id", students.Update)
+	r.DELETE("/api/students/:id", students.Delete)
+	r.POST("/api/students/import", students.Import)
+
+	r.POST("/api/register", auth.Register)
+	r.POST("/api/login", auth.Login)
+
+	// Week 12: timeout demo — wrap request context with 1s deadline.
 	r.GET("/api/demo/slow", func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(c.Request.Context(), time.Second)
 		defer cancel()
@@ -58,6 +64,7 @@ func main() {
 		}
 	}()
 
+	// Week 12: graceful shutdown sketch.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	<-ctx.Done()
@@ -70,5 +77,4 @@ func main() {
 		os.Exit(1)
 	}
 	slog.Info("bye")
-
 }

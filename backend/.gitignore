@@ -1,2 +1,5 @@
-.env.example
+.bin/
+*.exe
 .env
+*.log
+.env.example
