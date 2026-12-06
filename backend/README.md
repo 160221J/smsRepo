@@ -1,31 +1,48 @@
-# Student Management System — Week 13 starter
+# Student Management System — Week 14 starter
 
-Week 12 base plus testing & CI:
+Week 13 testing base + **PostgreSQL via pgx**.
 
-- **`FullNameOf` / optional `date_of_birth`** on models + table tests
-- **`StudentStore` interface** + **`FakeStudentStore`**
-- Handlers depend on the interface; **httptest** tests for health + Create
-- **GitHub Actions:** `.github/workflows/ci.yml` (`gofmt`, `vet`, `test`)
+- `migrations/001_init.sql` — `users` + `students`
+- `internal/database` — pgx pool
+- `StudentRepository` — parameterized CRUD (`$1`…)
+- Fake store still for unit tests (no DB required)
+- Users remain in-memory until homework (prefer migrate register to `users`)
 
-Primary lab kata: `../date-lab/` (table-driven `YYYY-MM-DD`).
+## Setup
 
-## Test (homework)
+```bash
+# create DB
+createdb sms   # or Docker Postgres with POSTGRES_DB=sms
+
+psql -d sms -f migrations/001_init.sql
+
+cp .env.example .env
+# edit DB_* as needed
+
+go mod tidy
+go run ./cmd/server
+```
+
+## Test (no Postgres required for unit tests)
 
 ```bash
 go test ./...
-go test ./... -cover
 go vet ./...
-gofmt -l .
 ```
 
-At least **5 tests** in your PR. CI workflow must be present.
-
-## Run
+Injection kata (separate module):
 
 ```bash
-go mod tidy
-go run ./cmd/server
-curl -s localhost:8080/health
+cd ../sql-lab && go test -v ./inject/
 ```
 
-Note: if you copy this starter into a real repo root, move `.github/workflows/ci.yml` to the repository root (or set `working-directory` to this module).
+## Prove persistence
+
+```bash
+curl -s -X POST localhost:8080/api/students \
+  -H 'Content-Type: application/json' \
+  -d '{"first_name":"Ada","last_name":"Lovelace","email":"ada@example.com","course":"SE"}'
+
+curl -s localhost:8080/api/students
+# Ctrl+C server, start again, GET again — rows remain
+```

@@ -9,7 +9,7 @@ import (
 	"student-management-system/internal/models"
 )
 
-// FakeStudentStore is an in-memory test double (week 13).
+// FakeStudentStore is an in-memory test double (still used for unit tests without Postgres).
 type FakeStudentStore struct {
 	mu       sync.Mutex
 	students map[int]models.Student
@@ -24,7 +24,9 @@ func NewFakeStudentStore() *FakeStudentStore {
 	}
 }
 
-func (f *FakeStudentStore) Create(ctx context.Context, in models.CreateStudentRequest) models.Student {
+var _ StudentStore = (*FakeStudentStore)(nil)
+
+func (f *FakeStudentStore) Create(ctx context.Context, in models.CreateStudentRequest) (models.Student, error) {
 	_ = ctx
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -40,10 +42,10 @@ func (f *FakeStudentStore) Create(ctx context.Context, in models.CreateStudentRe
 	}
 	f.students[s.ID] = s
 	f.nextID++
-	return s
+	return s, nil
 }
 
-func (f *FakeStudentStore) GetAll(ctx context.Context) []models.Student {
+func (f *FakeStudentStore) GetAll(ctx context.Context) ([]models.Student, error) {
 	_ = ctx
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -51,7 +53,7 @@ func (f *FakeStudentStore) GetAll(ctx context.Context) []models.Student {
 	for _, s := range f.students {
 		out = append(out, s)
 	}
-	return out
+	return out, nil
 }
 
 func (f *FakeStudentStore) GetByID(ctx context.Context, id int) (models.Student, error) {

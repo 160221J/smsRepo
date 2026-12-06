@@ -45,7 +45,10 @@ func (h *StudentHandler) Import(c *gin.Context) {
 					outcomes <- outcome{err: errImportValidation}
 					continue
 				}
-				_ = h.repo.Create(ctx, req)
+				if _, err := h.repo.Create(ctx, req); err != nil {
+					outcomes <- outcome{err: err}
+					continue
+				}
 				outcomes <- outcome{}
 			}
 		}()
