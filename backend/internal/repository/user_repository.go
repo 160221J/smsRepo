@@ -2,47 +2,72 @@ package repository
 
 import (
 	"context"
-	"fmt"
-	"sync"
 
-	"student-management-system/internal/apperrors"
+	"student-management-system/internal/database"
 	"student-management-system/internal/models"
 )
 
-// UserRepository stores users in memory (stretch / auth preview).
-type UserRepository struct {
-	mu     sync.Mutex
-	users  map[string]models.User // key: username
-	nextID int
-}
+type UserRepository struct{}
 
 func NewUserRepository() *UserRepository {
-	return &UserRepository{
-		users:  map[string]models.User{},
-		nextID: 1,
-	}
+	return &UserRepository{}
 }
 
-func (r *UserRepository) Create(ctx context.Context, u models.User) (models.User, error) {
-	_ = ctx
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if _, exists := r.users[u.Username]; exists {
-		return models.User{}, fmt.Errorf("username %s: %w", u.Username, apperrors.ErrConflict)
-	}
-	u.ID = r.nextID
-	r.nextID++
-	r.users[u.Username] = u
-	return u, nil
+func (r *UserRepository) CreateUser(user *models.User) error {
+
+	query := `
+	INSERT INTO users
+	(first_name,last_name,username,email,password_hash)
+	VALUES ($1,$2,$3,$4,$5)
+	`
+
+	_, err := database.DB.Exec(
+		context.Background(),
+		query,
+		user.FirstName,
+		user.LastName,
+		user.Username,
+		user.Email,
+		user.PasswordHash,
+	)
+
+	return err
 }
 
-func (r *UserRepository) GetByUsername(ctx context.Context, username string) (models.User, error) {
-	_ = ctx
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	u, ok := r.users[username]
-	if !ok {
-		return models.User{}, fmt.Errorf("user %s: %w", username, apperrors.ErrNotFound)
+func (r *UserRepository) GetUserByUsername(username string) (*models.User, error) {
+
+	query := `
+	SELECT
+		id,
+		first_name,
+		last_name,
+		username,
+		email,
+		password_hash,
+		created_at
+	FROM users
+	WHERE username=$1
+	`
+
+	var user models.User
+
+	err := database.DB.QueryRow(
+		context.Background(),
+		query,
+		username,
+	).Scan(
+		&user.ID,
+		&user.FirstName,
+		&user.LastName,
+		&user.Username,
+		&user.Email,
+		&user.PasswordHash,
+		&user.CreatedAt,
+	)
+
+	if err != nil {
+		return nil, err
 	}
-	return u, nil
+
+	return &user, nil
 }

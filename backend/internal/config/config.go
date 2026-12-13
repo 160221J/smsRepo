@@ -1,57 +1,35 @@
 package config
 
 import (
-	"log/slog"
+	"log"
 	"os"
 
 	"github.com/joho/godotenv"
 )
 
-// Config holds process settings from the environment.
 type Config struct {
-	Port       string
-	JWTSecret  string
 	DBHost     string
 	DBPort     string
 	DBUser     string
 	DBPassword string
 	DBName     string
+	JWTSecret  string
+	Port       string
 }
 
-// Load reads optional .env then environment variables.
-func Load() *Config {
-	if err := godotenv.Load(); err != nil {
-		slog.Info("no .env file; using process environment")
-	}
-
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
-	}
-	dbPort := os.Getenv("DB_PORT")
-	if dbPort == "" {
-		dbPort = "5432"
-	}
-	dbHost := os.Getenv("DB_HOST")
-	if dbHost == "" {
-		dbHost = "localhost"
-	}
-	dbUser := os.Getenv("DB_USER")
-	if dbUser == "" {
-		dbUser = "postgres"
-	}
-	dbName := os.Getenv("DB_NAME")
-	if dbName == "" {
-		dbName = "sms"
+func LoadConfig() *Config {
+	err := godotenv.Load()
+	if err != nil {
+		log.Println(".env file not found. Using environment variables.")
 	}
 
 	return &Config{
-		Port:       port,
-		JWTSecret:  os.Getenv("JWT_SECRET"),
-		DBHost:     dbHost,
-		DBPort:     dbPort,
-		DBUser:     dbUser,
+		DBHost:     os.Getenv("DB_HOST"),
+		DBPort:     os.Getenv("DB_PORT"),
+		DBUser:     os.Getenv("DB_USER"),
 		DBPassword: os.Getenv("DB_PASSWORD"),
-		DBName:     dbName,
+		DBName:     os.Getenv("DB_NAME"),
+		JWTSecret:  os.Getenv("JWT_SECRET"),
+		Port:       os.Getenv("PORT"),
 	}
 }

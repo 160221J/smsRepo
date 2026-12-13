@@ -3,18 +3,18 @@ package database
 import (
 	"context"
 	"fmt"
-	"log/slog"
-	"time"
+	"log"
 
-	"student-management-system/internal/config"
+"student-management-system/internal/config"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Connect opens a pgx pool and pings Postgres (week 14).
-func Connect(ctx context.Context, cfg *config.Config) (*pgxpool.Pool, error) {
+var DB *pgxpool.Pool
+
+func Connect(cfg *config.Config) {
 	dsn := fmt.Sprintf(
-		"postgres://%s:%s@%s:%s/%s?sslmode=disable",
+		"postgres://%s:%s@%s:%s/%s",
 		cfg.DBUser,
 		cfg.DBPassword,
 		cfg.DBHost,
@@ -22,28 +22,29 @@ func Connect(ctx context.Context, cfg *config.Config) (*pgxpool.Pool, error) {
 		cfg.DBName,
 	)
 
-	poolCfg, err := pgxpool.ParseConfig(dsn)
+	pool, err := pgxpool.New(context.Background(), dsn)
 	if err != nil {
-		return nil, fmt.Errorf("parse dsn: %w", err)
+		log.Fatal("Database connection failed:", err)
 	}
-	poolCfg.MaxConns = 10
-	poolCfg.MinConns = 1
-	poolCfg.MaxConnLifetime = time.Hour
 
-	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
-	if err != nil {
-		return nil, fmt.Errorf("connect: %w", err)
+	if err = pool.Ping(context.Background()); err != nil {
+		log.Fatal("Unable to ping database:", err)
 	}
-	if err := pool.Ping(ctx); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("ping: %w", err)
-	}
+
+	DB = pool
 
 	var dbName, schema string
-	if err := pool.QueryRow(ctx, "SELECT current_database(), current_schema()").Scan(&dbName, &schema); err != nil {
-		pool.Close()
-		return nil, err
-	}
-	slog.Info("connected to postgresql", "database", dbName, "schema", schema)
-	return pool, nil
+
+err = DB.QueryRow(context.Background(),
+	"SELECT current_database(), current_schema()",
+).Scan(&dbName, &schema)
+
+if err != nil {
+	log.Fatal(err)
+}
+
+log.Println("Database:", dbName)
+log.Println("Schema:", schema)
+
+	log.Println("✅ Connected to PostgreSQL")
 }
