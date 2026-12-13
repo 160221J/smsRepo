@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Student is the in-memory SMS student shape (no DB tags yet).
+// Student is the SMS student shape (Postgres-backed from week 14).
 type Student struct {
 	ID          int       `json:"id"`
 	FirstName   string    `json:"first_name"`
@@ -16,6 +16,8 @@ type Student struct {
 	Course      string    `json:"course"`
 	DateOfBirth time.Time `json:"date_of_birth,omitempty"`
 	FullName    string    `json:"full_name,omitempty"`
+	CreatedAt   time.Time `json:"created_at,omitempty"`
+	UpdatedAt   time.Time `json:"updated_at,omitempty"`
 }
 
 // FullNameOf joins trimmed first and last names (week 2/6 rules).

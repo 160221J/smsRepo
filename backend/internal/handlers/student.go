@@ -13,7 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// StudentHandler talks HTTP only — storage lives behind StudentStore (week 13).
+// StudentHandler talks HTTP only — storage lives behind StudentStore.
 type StudentHandler struct {
 	repo repository.StudentStore
 }
@@ -34,13 +34,24 @@ func (h *StudentHandler) Create(c *gin.Context) {
 			return
 		}
 	}
-	s := h.repo.Create(c.Request.Context(), req)
+	s, err := h.repo.Create(c.Request.Context(), req)
+	if err != nil {
+		slog.Error("create student", "err", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+		return
+	}
 	slog.Info("student created", "student_id", s.ID)
 	c.JSON(http.StatusCreated, s)
 }
 
 func (h *StudentHandler) List(c *gin.Context) {
-	c.JSON(http.StatusOK, h.repo.GetAll(c.Request.Context()))
+	list, err := h.repo.GetAll(c.Request.Context())
+	if err != nil {
+		slog.Error("list students", "err", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+		return
+	}
+	c.JSON(http.StatusOK, list)
 }
 
 func (h *StudentHandler) GetByID(c *gin.Context) {

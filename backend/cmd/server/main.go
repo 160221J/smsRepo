@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"student-management-system/internal/config"
+	"student-management-system/internal/database"
 	"student-management-system/internal/handlers"
 	"student-management-system/internal/repository"
 
@@ -21,10 +22,19 @@ func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 
 	cfg := config.Load()
+	ctx := context.Background()
+
+	pool, err := database.Connect(ctx, cfg)
+	if err != nil {
+		slog.Error("database", "err", err)
+		os.Exit(1)
+	}
+	defer pool.Close()
+
 	r := gin.Default()
 
-	studentRepo := repository.NewStudentRepository()
-	userRepo := repository.NewUserRepository()
+	studentRepo := repository.NewStudentRepository(pool)
+	userRepo := repository.NewUserRepository() // homework: prefer Postgres users
 
 	health := handlers.NewHealthHandler()
 	hello := handlers.NewHelloHandler()
@@ -45,11 +55,10 @@ func main() {
 	r.POST("/api/register", auth.Register)
 	r.POST("/api/login", auth.Login)
 
-	// Week 12: timeout demo — wrap request context with 1s deadline.
 	r.GET("/api/demo/slow", func(c *gin.Context) {
-		ctx, cancel := context.WithTimeout(c.Request.Context(), time.Second)
+		reqCtx, cancel := context.WithTimeout(c.Request.Context(), time.Second)
 		defer cancel()
-		c.Request = c.Request.WithContext(ctx)
+		c.Request = c.Request.WithContext(reqCtx)
 		demo.Slow(c)
 	})
 
@@ -64,10 +73,9 @@ func main() {
 		}
 	}()
 
-	// Week 12: graceful shutdown sketch.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	<-ctx.Done()
+	<-sigCtx.Done()
 	slog.Info("shutting down")
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

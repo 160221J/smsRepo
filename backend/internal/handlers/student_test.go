@@ -58,3 +58,18 @@ func TestCreateStudentBadDate(t *testing.T) {
 		t.Fatalf("code=%d body=%s", w.Code, w.Body.String())
 	}
 }
+
+func TestListStudentsWithFake(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	fake := repository.NewFakeStudentStore()
+	h := handlers.NewStudentHandler(fake)
+	r := gin.New()
+	r.GET("/api/students", h.List)
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/students", nil)
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("code=%d", w.Code)
+	}
+}
