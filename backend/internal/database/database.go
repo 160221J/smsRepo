@@ -4,8 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/url"
 
-"student-management-system/internal/config"
+	"student-management-system/internal/config"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -13,14 +14,20 @@ import (
 var DB *pgxpool.Pool
 
 func Connect(cfg *config.Config) {
-	dsn := fmt.Sprintf(
-		"postgres://%s:%s@%s:%s/%s",
-		cfg.DBUser,
-		cfg.DBPassword,
-		cfg.DBHost,
-		cfg.DBPort,
-		cfg.DBName,
-	)
+	dsn := cfg.DatabaseURL
+	if dsn == "" {
+		user := url.QueryEscape(cfg.DBUser)
+		pass := url.QueryEscape(cfg.DBPassword)
+		dsn = fmt.Sprintf(
+			"postgres://%s:%s@%s:%s/%s?sslmode=%s",
+			user,
+			pass,
+			cfg.DBHost,
+			cfg.DBPort,
+			cfg.DBName,
+			cfg.DBSSLMode,
+		)
+	}
 
 	pool, err := pgxpool.New(context.Background(), dsn)
 	if err != nil {
@@ -34,17 +41,14 @@ func Connect(cfg *config.Config) {
 	DB = pool
 
 	var dbName, schema string
+	err = DB.QueryRow(context.Background(),
+		"SELECT current_database(), current_schema()",
+	).Scan(&dbName, &schema)
+	if err != nil {
+		log.Fatal(err)
+	}
 
-err = DB.QueryRow(context.Background(),
-	"SELECT current_database(), current_schema()",
-).Scan(&dbName, &schema)
-
-if err != nil {
-	log.Fatal(err)
-}
-
-log.Println("Database:", dbName)
-log.Println("Schema:", schema)
-
-	log.Println("✅ Connected to PostgreSQL")
+	log.Println("Database:", dbName)
+	log.Println("Schema:", schema)
+	log.Println("Connected to PostgreSQL")
 }
