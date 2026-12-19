@@ -1,0 +1,82 @@
+.container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 16px 20px 48px;
+}
+
+.students-page {
+    text-align: left;
+}
+
+.student-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    margin: 12px 0 20px;
+}
+
+.student-form input {
+    padding: 8px 10px;
+    border: 1px solid var(--border, #ccc);
+    border-radius: 6px;
+    font: inherit;
+}
+
+.student-form-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.student-form-actions button,
+.student-table-actions button {
+    padding: 8px 12px;
+    border: 1px solid var(--border, #ccc);
+    border-radius: 6px;
+    background: var(--code-bg, #f4f3ec);
+    cursor: pointer;
+    font: inherit;
+}
+
+.student-form-actions button[type="submit"] {
+    background: var(--accent-bg, rgba(170, 59, 255, 0.1));
+}
+
+.student-table-wrap {
+    overflow-x: auto;
+    margin-top: 12px;
+}
+
+.student-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.student-table th,
+.student-table td {
+    border-bottom: 1px solid var(--border, #e5e4e7);
+    padding: 8px 10px;
+    vertical-align: middle;
+}
+
+.student-table td:nth-child(6) {
+    white-space: nowrap;
+}
+
+.student-table-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.student-error {
+    color: #b42318;
+}
+
+.student-status {
+    color: #067647;
+}
+
+.student-empty {
+    margin-top: 12px;
+}
