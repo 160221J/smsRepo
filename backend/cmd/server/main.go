@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"strings"
 
 	"student-management-system/internal/config"
 	"student-management-system/internal/database"
@@ -12,27 +13,52 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+var extraCORSOrigins []string
+
+// allowedOrigin lets local Vite, this project's Vercel URLs, and CORS_ORIGINS call the API.
+func allowedOrigin(origin string) bool {
+	switch origin {
+	case "http://localhost:5173", "http://localhost:5174":
+		return true
+	}
+	for _, allowed := range extraCORSOrigins {
+		if origin == allowed {
+			return true
+		}
+	}
+	return strings.HasPrefix(origin, "https://sms-") &&
+		strings.HasSuffix(origin, "-umesh160221.vercel.app")
+}
+
+func parseCORSOrigins(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		origin := strings.TrimSpace(part)
+		if origin != "" {
+			out = append(out, origin)
+		}
+	}
+	return out
+}
+
 func main() {
-
-	// Load configuration
 	cfg := config.LoadConfig()
+	extraCORSOrigins = parseCORSOrigins(cfg.CORSOrigins)
 
-	// Initialize JWT secret
+	if cfg.JWTSecret == "" {
+		log.Fatal("JWT_SECRET is required")
+	}
 	utils.SetJWTSecret(cfg.JWTSecret)
 
-	// Connect to PostgreSQL
 	database.Connect(cfg)
 
-	// Create Gin router
 	router := gin.Default()
-
-	// Configure CORS
 	router.Use(cors.New(cors.Config{
-		AllowOrigins: []string{
-			"http://localhost:5173",
-			"http://localhost:5174",
-			"https://sms-adffporfd-umesh160221.vercel.app",
-		},
+		AllowOriginFunc: allowedOrigin,
 		AllowMethods: []string{
 			"GET",
 			"POST",
@@ -51,13 +77,11 @@ func main() {
 		AllowCredentials: true,
 	}))
 
-	// Register all routes
 	routes.SetupRoutes(router)
 
-	log.Printf("🚀 Server running on port %s\n", cfg.Port)
-
-	// Start server
-	if err := router.Run(":" + cfg.Port); err != nil {
+	addr := ":" + cfg.Port
+	log.Printf("Server running on port %s\n", cfg.Port)
+	if err := router.Run(addr); err != nil {
 		log.Fatal("Failed to start server:", err)
 	}
 }
